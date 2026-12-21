@@ -1,10 +1,13 @@
 ---
 import SelectorVersion from './SelectorVersion.astro';
+import PantallaCarga from './PantallaCarga.astro';
 ---
 
 <a href="/imagenes" id="volver" class="hover:text-acento inline-flex items-center gap-2 text-sm text-white/60">
   ← Volver a imágenes
 </a>
+
+<PantallaCarga />
 
 <p id="estado" class="mt-6 text-white/60">Cargando…</p>
 
@@ -63,10 +66,11 @@ import SelectorVersion from './SelectorVersion.astro';
 <script>
   import { supabase, type ImagenDetalle } from '../lib/supabase';
   import { pintarBadge, esUrl, crearChip } from '../lib/ui';
+  import { cargarConPantalla } from '../lib/pantallaCarga';
 
   const estado = document.getElementById('estado')!;
   const detalle = document.getElementById('detalle')!;
-  const img = document.getElementById('imagen') as HTMLImageElement;
+  let img = document.getElementById('imagen') as HTMLImageElement;
   const selector = document.getElementById('selector-version')!;
   const btnOg = document.getElementById('btn-og')!;
   const btnTr = document.getElementById('btn-tr')!;
@@ -130,22 +134,43 @@ import SelectorVersion from './SelectorVersion.astro';
     const hayTr = esUrl(i.tr_url);
     let modo: 'og' | 'tr' = 'og';
 
-    const mostrar = () => {
-      img.src = modo === 'tr' && hayTr ? i.tr_url!.trim() : i.og_url;
-      img.alt = i.titulo;
+    const cargadas: Partial<Record<'og' | 'tr', HTMLImageElement>> = {};
+    let ocupado = false;
+
+    // Muestra la versión pedida solo cuando ya está descargada completa.
+    const mostrar = async (nuevo: 'og' | 'tr', cancelable: boolean) => {
+      if (ocupado) return;
+      ocupado = true;
+      if (!cargadas[nuevo]) {
+        const url = nuevo === 'tr' ? i.tr_url!.trim() : i.og_url;
+        const res = await cargarConPantalla(
+          [url],
+          nuevo === 'tr' ? 'Cargando traducción…' : 'Cargando imagen…',
+          cancelable,
+        );
+        if (res?.[0]) cargadas[nuevo] = res[0];
+      }
+      ocupado = false;
+      const lista = cargadas[nuevo];
+      if (!lista) return;
+      modo = nuevo;
+      lista.id = img.id;
+      lista.className = img.className;
+      lista.alt = i.titulo;
+      if (lista !== img) img.replaceWith(lista);
+      img = lista;
       btnOg.setAttribute('aria-pressed', String(modo === 'og'));
       btnTr.setAttribute('aria-pressed', String(modo === 'tr'));
     };
 
     if (hayTr) {
       selector.classList.remove('hidden');
-      btnOg.addEventListener('click', () => {
-        modo = 'og';
-        mostrar();
-      });
-      btnTr.addEventListener('click', () => {
-        modo = 'tr';
-        mostrar();
+      btnOg.addEventListener('click', () => mostrar('og', true));
+      btnTr.addEventListener('click', () => mostrar('tr', true));
+      document.addEventListener('keydown', (e) => {
+        if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          mostrar(modo === 'og' ? 'tr' : 'og', true);
+        }
       });
     }
 
@@ -158,9 +183,9 @@ import SelectorVersion from './SelectorVersion.astro';
       btnZoom.textContent = original ? 'Ajustar al ancho' : 'Tamaño original';
     });
 
-    mostrar();
     estado.classList.add('hidden');
     detalle.classList.remove('hidden');
+    await mostrar('og', false);
   }
 
   iniciar();

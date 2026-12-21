@@ -1,5 +1,11 @@
 ---
 import SelectorVersion from './SelectorVersion.astro';
+import PantallaCarga from './PantallaCarga.astro';
+
+const boton =
+  'rounded-lg border border-white/15 px-3 py-2 text-sm text-white/70 transition hover:border-acento hover:text-acento aria-pressed:border-acento aria-pressed:text-acento';
+const flecha =
+  'absolute top-1/2 z-10 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-2xl text-white transition hover:bg-acento hover:text-black disabled:pointer-events-none disabled:opacity-0';
 ---
 
 <a href="/colecciones" class="hover:text-acento inline-flex items-center gap-2 text-sm text-white/60">
@@ -10,38 +16,82 @@ import SelectorVersion from './SelectorVersion.astro';
 
 <div id="visor" class="hidden">
   <!-- Cabecera -->
-  <header class="mt-4 flex flex-wrap items-start justify-between gap-4">
-    <div class="min-w-0">
-      <div class="flex flex-wrap items-center gap-3">
-        <h1 id="titulo" class="text-3xl font-extrabold break-words"></h1>
-        <span id="badge"></span>
-      </div>
-      <p class="mt-1 text-white/60">
-        por <a id="artista" class="hover:text-acento font-semibold text-white"></a>
-        · <span id="total-paginas"></span>
-      </p>
-      <div id="tags" class="mt-3 flex flex-wrap gap-2"></div>
+  <header class="mt-4 min-w-0">
+    <div class="flex flex-wrap items-center gap-3">
+      <h1 id="titulo" class="text-3xl font-extrabold break-words"></h1>
+      <span id="badge"></span>
     </div>
-
-    <SelectorVersion />
+    <p class="mt-1 text-white/60">
+      por <a id="artista" class="hover:text-acento font-semibold text-white"></a>
+      · <span id="total-paginas"></span>
+    </p>
+    <div id="tags" class="mt-3 flex flex-wrap gap-2"></div>
   </header>
 
-  <!-- Páginas en orden, lectura continua -->
-  <div id="paginas" class="mx-auto mt-8 flex max-w-4xl flex-col"></div>
-
   <p id="sin-paginas" class="mt-10 hidden text-center text-white/50">Esta colección todavía no tiene imágenes.</p>
+</div>
+
+<!-- Lector (incluye la pantalla de carga para que se vea también en pantalla completa) -->
+<div id="lector-raiz">
+  <PantallaCarga />
+
+  <div id="lector" class="mt-6 hidden">
+    <!-- Barra de herramientas -->
+    <div id="barra" class="bg-fondo/95 sticky top-0 z-20 flex items-center gap-2 overflow-x-auto py-3 pl-14 *:shrink-0 sm:flex-wrap sm:justify-center sm:px-14">
+      <SelectorVersion />
+      <div class="flex gap-1" role="group" aria-label="Modo de lectura">
+        <button id="modo-comic" type="button" class={boton}>Cómic</button>
+        <button id="modo-cascada" type="button" class={boton}>Cascada</button>
+      </div>
+      <button id="btn-doble" type="button" class={boton}>Doble página</button>
+      <button id="btn-ajuste" type="button" class={boton}>Ajustar al ancho</button>
+      <button id="btn-miniaturas" type="button" class={boton}>Miniaturas</button>
+      <button id="btn-pantalla" type="button" class={boton}>Pantalla completa</button>
+    </div>
+
+    <!-- Modo cómic -->
+    <div id="comic" class="relative mt-2 hidden">
+      <div id="escenario" class="bg-panel/40 flex h-[calc(100dvh-13rem)] min-h-80 touch-pan-y overflow-auto rounded-xl select-none"></div>
+      <button id="ant" type="button" class:list={[flecha, 'left-2']} aria-label="Página anterior">‹</button>
+      <button id="sig" type="button" class:list={[flecha, 'right-2']} aria-label="Página siguiente">›</button>
+    </div>
+
+    <!-- Modo cascada -->
+    <div id="paginas" class="mx-auto mt-4 hidden max-w-4xl flex-col"></div>
+
+    <!-- Progreso -->
+    <div id="progreso-comic" class="mt-3 hidden items-center gap-3">
+      <input id="deslizador" type="range" min="1" value="1" class="accent-acento flex-1" aria-label="Ir a la página" />
+      <span id="contador" class="min-w-20 text-right text-sm text-white/60" aria-live="polite"></span>
+    </div>
+
+    <div id="miniaturas" class="mt-3 hidden gap-2 overflow-x-auto pb-2"></div>
+
+    <p id="ayuda" class="mt-2 text-center text-xs text-white/40">
+      ← → o deslizar para pasar página · F pantalla completa · T cambia OG/TR · M cambia el modo
+    </p>
+  </div>
+
+  <button
+    id="btn-arriba"
+    type="button"
+    class="bg-acento fixed right-4 bottom-4 z-30 hidden h-11 w-11 rounded-full text-xl font-bold text-black"
+    aria-label="Volver arriba"
+  >↑</button>
+
+  <div id="aviso" class="bg-panel border-acento/50 fixed bottom-4 left-1/2 z-30 hidden w-max max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-xl border px-4 py-2 text-sm">
+    <span id="aviso-texto"></span>
+    <button id="aviso-inicio" type="button" class="text-acento font-bold">Ir al inicio</button>
+  </div>
 </div>
 
 <script>
   import { supabase, type ColeccionLista, type PaginaColeccion } from '../lib/supabase';
   import { pintarBadge, esUrl, crearChip } from '../lib/ui';
+  import { iniciarLector } from '../lib/lector';
 
   const estado = document.getElementById('estado')!;
   const visor = document.getElementById('visor')!;
-  const contenedor = document.getElementById('paginas')!;
-  const selector = document.getElementById('selector-version')!;
-  const btnOg = document.getElementById('btn-og')!;
-  const btnTr = document.getElementById('btn-tr')!;
 
   const id = parseInt(new URLSearchParams(location.search).get('id') ?? '', 10);
 
@@ -70,7 +120,11 @@ import SelectorVersion from './SelectorVersion.astro';
       estado.textContent = 'Colección no encontrada.';
       return;
     }
-    if (resPaginas.error) console.error(resPaginas.error);
+    if (resPaginas.error) {
+      console.error(resPaginas.error);
+      estado.textContent = 'No se pudieron cargar las páginas. Recarga para reintentar.';
+      return;
+    }
 
     const c = resColeccion.data as unknown as ColeccionLista;
     const paginas = (resPaginas.data ?? []) as unknown as PaginaColeccion[];
@@ -94,48 +148,19 @@ import SelectorVersion from './SelectorVersion.astro';
     c.personajes.forEach((p) => tags.appendChild(crearChip(p, `/colecciones?per=${encodeURIComponent(p)}`)));
     c.tags.forEach((t) => tags.appendChild(crearChip(`#${t}`, `/colecciones?tag=${encodeURIComponent(t)}`)));
 
-    // --- Páginas ---
-    const items = paginas.map((p, n) => {
-      const img = document.createElement('img');
-      img.src = p.og_url;
-      img.alt = `${c.titulo} – página ${n + 1}`;
-      img.loading = n < 2 ? 'eager' : 'lazy';
-      img.decoding = 'async';
-      img.className = 'block w-full bg-panel/40';
-      contenedor.appendChild(img);
-      return { img, og: p.og_url, tr: esUrl(p.tr_url) ? p.tr_url.trim() : null };
-    });
-
-    document.getElementById('sin-paginas')!.classList.toggle('hidden', items.length !== 0);
-
-    // --- Alternador OG / TR global ---
-    // Si una página no tiene traducción, se queda con el original.
-    const hayTr = items.some((it) => it.tr);
-    let modo: 'og' | 'tr' = 'og';
-
-    const aplicar = () => {
-      items.forEach((it) => {
-        const url = modo === 'tr' && it.tr ? it.tr : it.og;
-        if (it.img.getAttribute('src') !== url) it.img.src = url;
-      });
-      btnOg.setAttribute('aria-pressed', String(modo === 'og'));
-      btnTr.setAttribute('aria-pressed', String(modo === 'tr'));
-    };
-
-    if (hayTr) {
-      selector.classList.remove('hidden');
-      btnOg.addEventListener('click', () => {
-        modo = 'og';
-        aplicar();
-      });
-      btnTr.addEventListener('click', () => {
-        modo = 'tr';
-        aplicar();
-      });
-    }
-
     estado.classList.add('hidden');
     visor.classList.remove('hidden');
+
+    if (!paginas.length) {
+      document.getElementById('sin-paginas')!.classList.remove('hidden');
+      return;
+    }
+
+    await iniciarLector(
+      c.id,
+      c.titulo,
+      paginas.map((p) => ({ og: p.og_url, tr: esUrl(p.tr_url) ? p.tr_url.trim() : null })),
+    );
   }
 
   iniciar();
