@@ -1,6 +1,7 @@
 import { cargarConPantalla } from './pantallaCarga';
 import { guardar, leer } from './preferencias';
 import { miniatura } from './ui';
+import { abrirZoom, zoomAbierto } from './zoom';
 
 export type Pagina = { og: string; tr: string | null };
 type Version = 'og' | 'tr';
@@ -22,7 +23,6 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
 
   let version: Version = 'og';
   let modo: Modo = leer('modo') === 'cascada' ? 'cascada' : 'comic';
-  let doble = leer('doble') === 'si';
   let ancho = leer('ancho') === 'si';
   let actual = 0; // índice de la página que se está leyendo
   let ocupado = false;
@@ -67,21 +67,8 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
   let incompleta = false;
 
   // ---------- Vistas (pliegos) del modo cómic ----------
-  const esApaisada = (el: HTMLElement) => el instanceof HTMLImageElement && el.naturalWidth > el.naturalHeight;
-  const cabenDos = () => doble && window.matchMedia('(min-width: 768px)').matches;
-
-  /** Portada sola; después de dos en dos. Las páginas apaisadas van solas. */
-  function pliegos(): number[][] {
-    const lista = cache[version]!;
-    if (!cabenDos()) return lista.map((_, i) => [i]);
-    const res: number[][] = [[0]];
-    for (let i = 1; i < total; i++) {
-      if (i + 1 < total && !esApaisada(lista[i]) && !esApaisada(lista[i + 1])) res.push([i, ++i]);
-      else res.push([i]);
-    }
-    return res;
-  }
-
+  /** Un pliego = una página. */
+  const pliegos = (): number[][] => cache[version]!.map((_, i) => [i]);
   const pliegoActual = (p: number[][]) => Math.max(0, p.findIndex((g) => g.includes(actual)));
 
   // ---------- Pintado ----------
@@ -108,8 +95,8 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
     elementos.forEach((el) => {
       if (!(el instanceof HTMLImageElement)) return;
       el.className = ancho
-        ? `h-auto min-w-0 ${visibles.length === 2 ? 'w-1/2' : 'w-full'}`
-        : `h-auto w-auto max-h-full min-w-0 object-contain ${visibles.length === 2 ? 'max-w-[50%]' : 'max-w-full'}`;
+        ? 'h-auto w-full min-w-0'
+        : 'h-auto w-auto max-h-full min-w-0 max-w-full object-contain';
     });
     // Los márgenes automáticos centran sin recortar cuando la página es más alta que el visor.
     const hoja = document.createElement('div');
@@ -141,13 +128,11 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
     cascada.classList.toggle('flex', !enComic);
     $('progreso-comic').classList.toggle('hidden', !enComic);
     $('progreso-comic').classList.toggle('flex', enComic);
-    $('btn-doble').classList.toggle('hidden', !enComic);
     $('btn-ajuste').classList.toggle('hidden', !enComic);
 
     const pulsado = (id: string, v: boolean) => $(id).setAttribute('aria-pressed', String(v));
     pulsado('modo-comic', enComic);
     pulsado('modo-cascada', !enComic);
-    pulsado('btn-doble', doble);
     pulsado('btn-ajuste', ancho);
     pulsado('btn-og', version === 'og');
     pulsado('btn-tr', version === 'tr');
@@ -288,11 +273,6 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
   $('btn-tr').addEventListener('click', () => cambiarVersion('tr'));
   $('modo-comic').addEventListener('click', () => cambiarModo('comic'));
   $('modo-cascada').addEventListener('click', () => cambiarModo('cascada'));
-  $('btn-doble').addEventListener('click', () => {
-    doble = !doble;
-    guardar('doble', doble ? 'si' : 'no');
-    pintar();
-  });
   $('btn-ajuste').addEventListener('click', () => {
     ancho = !ancho;
     guardar('ancho', ancho ? 'si' : 'no');
@@ -308,11 +288,24 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
     }
   });
   $('btn-pantalla').addEventListener('click', alternarPantalla);
+  const zoomActual = () => {
+    const el = cache[version]![actual];
+    if (el instanceof HTMLImageElement) abrirZoom(el, el.alt);
+  };
+  $('btn-zoom').addEventListener('click', zoomActual);
+  $('btn-zoom-flotante').addEventListener('click', (e) => {
+    e.stopPropagation();
+    zoomActual();
+  });
+  cascada.addEventListener('click', (e) => {
+    if (e.target instanceof HTMLImageElement) abrirZoom(e.target, e.target.alt);
+  });
+  escenario.addEventListener('dblclick', zoomActual);
   $('ant').addEventListener('click', () => pasar(-1));
   $('sig').addEventListener('click', () => pasar(1));
   deslizador.addEventListener('input', () => irA(Number(deslizador.value) - 1));
   arriba.addEventListener('click', () => irA(0));
-  window.addEventListener('resize', () => modo === 'comic' && pintarComic());
+  
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && raiz.dataset.completa === 'si') fijarPantalla(false);
   });
@@ -335,7 +328,7 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
     }
   });
   escenario.addEventListener('click', (e) => {
-    if (deslizo) return;
+    if (deslizo || (e.target as HTMLElement).closest('#btn-zoom-flotante')) return;
     const r = escenario.getBoundingClientRect();
     pasar(e.clientX > r.left + r.width / 2 ? 1 : -1);
   });
@@ -361,10 +354,11 @@ export async function iniciarLector(coleccionId: number, titulo: string, paginas
   raiz.addEventListener('scroll', alDesplazar, { passive: true });
 
   document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || ocupado) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || ocupado || zoomAbierto()) return;
     if (e.target instanceof HTMLInputElement) return;
     const tecla = e.key.toLowerCase();
     if (tecla === 'f') alternarPantalla();
+    else if (tecla === 'z') zoomActual();
     else if (tecla === 't') cambiarVersion(version === 'og' ? 'tr' : 'og');
     else if (tecla === 'm') cambiarModo(modo === 'comic' ? 'cascada' : 'comic');
     else if (tecla === 'escape' && raiz.dataset.completa === 'si') alternarPantalla();

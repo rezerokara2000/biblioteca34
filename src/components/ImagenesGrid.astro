@@ -4,8 +4,13 @@ import ImagenCard from './ImagenCard.astro';
 
 <p id="resultados-contador" class="mt-5 text-sm text-white/50">Cargando…</p>
 
-<!-- Miniaturas más grandes: mínimo 300px por tarjeta -->
-<div id="imagenes-grid" class="mt-4 grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-5"></div>
+<!-- Celular: 2 o 3 por fila (botón). Pantallas medianas en adelante: tarjetas de mínimo 300px -->
+<div class="mt-3 flex items-center justify-end gap-2 sm:hidden">
+  <span class="text-sm text-white/50">Por fila:</span>
+  <button type="button" data-cols="2" aria-pressed="true" class="rounded-lg border border-white/15 px-3 py-1 text-sm aria-pressed:border-acento aria-pressed:text-acento">2</button>
+  <button type="button" data-cols="3" aria-pressed="false" class="rounded-lg border border-white/15 px-3 py-1 text-sm aria-pressed:border-acento aria-pressed:text-acento">3</button>
+</div>
+<div id="imagenes-grid" class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] sm:gap-5"></div>
 
 <p id="imagenes-vacio" class="mt-10 hidden text-center text-white/50">No se encontraron imágenes.</p>
 
@@ -29,6 +34,23 @@ import ImagenCard from './ImagenCard.astro';
   const plantilla = document.getElementById('tpl-imagen') as HTMLTemplateElement;
 
   let solicitud = 0;
+
+  // Columnas en celular (se recuerda)
+  const botonesCols = document.querySelectorAll<HTMLButtonElement>('[data-cols]');
+  const pintarCols = (n: string) => {
+    grid.classList.toggle('grid-cols-2', n === '2');
+    grid.classList.toggle('grid-cols-3', n === '3');
+    botonesCols.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cols === n)));
+  };
+  let colsGuardadas = '2';
+  try { colsGuardadas = localStorage.getItem('lector:cols') === '3' ? '3' : '2'; } catch {}
+  pintarCols(colsGuardadas);
+  botonesCols.forEach((b) =>
+    b.addEventListener('click', () => {
+      pintarCols(b.dataset.cols!);
+      try { localStorage.setItem('lector:cols', b.dataset.cols!); } catch {}
+    }),
+  );
 
   function crearTarjeta(i: ImagenLista): HTMLElement {
     const el = (plantilla.content.cloneNode(true) as DocumentFragment).firstElementChild as HTMLElement;

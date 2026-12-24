@@ -24,10 +24,17 @@ import PantallaCarga from './PantallaCarga.astro';
         >
           Tamaño original
         </button>
+        <button
+          id="btn-ampliar"
+          type="button"
+          class="hover:border-acento hover:text-acento rounded-lg border border-white/15 px-4 py-2 text-sm text-white/70 transition"
+        >
+          Zoom
+        </button>
       </div>
 
       <div class="bg-panel/40 max-h-[85vh] overflow-auto rounded-xl border border-white/10">
-        <img id="imagen" class="mx-auto max-w-full" alt="" decoding="async" />
+        <img id="imagen" class="mx-auto max-w-full cursor-zoom-in" alt="" decoding="async" />
       </div>
     </section>
 
@@ -67,6 +74,7 @@ import PantallaCarga from './PantallaCarga.astro';
   import { supabase, type ImagenDetalle } from '../lib/supabase';
   import { pintarBadge, esUrl, crearChip } from '../lib/ui';
   import { cargarConPantalla } from '../lib/pantallaCarga';
+  import { abrirZoom } from '../lib/zoom';
 
   const estado = document.getElementById('estado')!;
   const detalle = document.getElementById('detalle')!;
@@ -173,6 +181,12 @@ import PantallaCarga from './PantallaCarga.astro';
         }
       });
     }
+
+    document.getElementById('detalle')!.addEventListener('click', (e) => {
+      if (e.target === img) abrirZoom(img, i.titulo);
+    });
+
+    document.getElementById('btn-ampliar')!.addEventListener('click', () => abrirZoom(img, i.titulo));
 
     // --- Ajustar al ancho / tamaño original ---
     let original = false;

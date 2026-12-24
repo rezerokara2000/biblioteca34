@@ -43,7 +43,7 @@ const flecha =
         <button id="modo-comic" type="button" class={boton}>Cómic</button>
         <button id="modo-cascada" type="button" class={boton}>Cascada</button>
       </div>
-      <button id="btn-doble" type="button" class={boton}>Doble página</button>
+      <button id="btn-zoom" type="button" class={boton}>Zoom</button>
       <button id="btn-ajuste" type="button" class={boton}>Ajustar al ancho</button>
       <button id="btn-miniaturas" type="button" class={boton}>Miniaturas</button>
       <button id="btn-pantalla" type="button" class={boton}>Pantalla completa</button>
@@ -52,6 +52,7 @@ const flecha =
     <!-- Modo cómic -->
     <div id="comic" class="relative mt-2 hidden">
       <div id="escenario" class="bg-panel/40 flex h-[calc(100dvh-13rem)] min-h-80 touch-pan-y overflow-auto rounded-xl select-none"></div>
+      <button id="btn-zoom-flotante" type="button" class="absolute top-2 right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-lg hover:bg-acento hover:text-black" aria-label="Ampliar página">🔍</button>
       <button id="ant" type="button" class:list={[flecha, 'left-2']} aria-label="Página anterior">‹</button>
       <button id="sig" type="button" class:list={[flecha, 'right-2']} aria-label="Página siguiente">›</button>
     </div>
@@ -68,7 +69,7 @@ const flecha =
     <div id="miniaturas" class="mt-3 hidden gap-2 overflow-x-auto pb-2"></div>
 
     <p id="ayuda" class="mt-2 text-center text-xs text-white/40">
-      ← → o deslizar para pasar página · F pantalla completa · T cambia OG/TR · M cambia el modo
+      ← → o deslizar (doble clic = zoom) para pasar página · Z zoom · F pantalla completa · T cambia OG/TR · M cambia el modo
     </p>
   </div>
 
